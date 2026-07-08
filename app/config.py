@@ -18,6 +18,15 @@ DEFAULT_SOURCES = [
 ]
 
 SOURCE_FILE_EXTENSIONS = {".txt", ".json", ".yaml", ".yml", ".conf", ".list", ".md"}
+SKIP_SOURCE_PATH_PARTS = {
+    "/.github/",
+    "/.gitlab/",
+    "/.circleci/",
+    "/workflows/",
+    "/node_modules/",
+    "/vendor/",
+    "/__pycache__/",
+}
 MAX_SOURCE_FILES = int(os.getenv("MAX_SOURCE_FILES", "40"))
 MAX_SOURCE_BYTES = int(os.getenv("MAX_SOURCE_BYTES", str(2 * 1024 * 1024)))
 SOURCE_FETCH_TIMEOUT = float(os.getenv("SOURCE_FETCH_TIMEOUT", "20"))

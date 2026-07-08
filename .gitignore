@@ -18,3 +18,4 @@ temp/
 data/
 !data/.gitkeep
 data/docs_hashes.json
+pytest-cache-files-*/

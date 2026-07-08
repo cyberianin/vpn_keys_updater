@@ -28,7 +28,7 @@ CONFIG_RE = re.compile(
     r"(?i)(?:vless|trojan|vmess|ssr|ss|hysteria2|hy2|hysteria|tuic|socks5|socks4|socks)://[^\s<>'\"\\]+"
 )
 TG_PROXY_RE = re.compile(r"(?i)(?:tg://proxy|https://t\.me/proxy|https://telegram\.me/proxy)\?[^\s<>'\"\\]+")
-TRAILING_CHARS = ").,;]}"
+TRAILING_CHARS = ").,;]}'\""
 
 
 def load_cache(path: Path = config.CACHE_PATH) -> dict[str, dict]:
@@ -310,8 +310,16 @@ def _github_parts(url: str) -> tuple[str, str, str, str, str] | None:
 
 
 def _looks_like_source_file(path: str) -> bool:
+    normalized = "/" + path.replace("\\", "/").lower().lstrip("/")
+    if any(part in normalized for part in config.SKIP_SOURCE_PATH_PARTS):
+        return False
     suffix = Path(path).suffix.lower()
     return suffix in config.SOURCE_FILE_EXTENSIONS
+
+
+def _is_allowed_source_url(url: str) -> bool:
+    split = urlsplit(url)
+    return _looks_like_source_file(unquote(split.path))
 
 
 def _expand_github_contents(owner: str, repo: str, branch: str, path: str, remaining: list[str]) -> None:
@@ -336,7 +344,7 @@ def _expand_source(source: str) -> list[str]:
         return []
     raw_split = urlsplit(source)
     if raw_split.netloc.lower() == "raw.githubusercontent.com":
-        return [source]
+        return [source] if _is_allowed_source_url(source) else []
 
     github = _github_parts(source)
     if not github:
@@ -344,7 +352,7 @@ def _expand_source(source: str) -> list[str]:
 
     owner, repo, kind, branch, path = github
     if kind == "blob":
-        return [_github_raw(owner, repo, branch, path)]
+        return [_github_raw(owner, repo, branch, path)] if _looks_like_source_file(path) else []
 
     files: list[str] = []
     _expand_github_contents(owner, repo, branch, path, files)
@@ -353,13 +361,17 @@ def _expand_source(source: str) -> list[str]:
 
 def _extract_candidates(text: str) -> list[str]:
     candidates: list[str] = []
-    candidates.extend(line.strip() for line in text.splitlines() if "://" in line)
     candidates.extend(match.group(0).strip(TRAILING_CHARS) for match in CONFIG_RE.finditer(text))
     candidates.extend(match.group(0).strip(TRAILING_CHARS) for match in TG_PROXY_RE.finditer(text))
 
     decoded = _decode_base64(text)
     if decoded and decoded != text:
         candidates.extend(_extract_candidates(decoded))
+    else:
+        for line in text.splitlines():
+            decoded_line = _decode_base64(line)
+            if decoded_line and decoded_line != line:
+                candidates.extend(_extract_candidates(decoded_line))
 
     return candidates
 

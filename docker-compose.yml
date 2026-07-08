@@ -1,7 +1,7 @@
 services:
   vpn-validator:
     build: .
-    container_name: rjsxrd-validator
+    container_name: vpn-keys-updater
     restart: unless-stopped
     deploy:
       resources:

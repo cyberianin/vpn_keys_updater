@@ -9,6 +9,9 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl git unzip \
     && rm -rf /var/lib/apt/lists/*
 
+RUN git config --global user.name "VPN Keys Updater" \
+    && git config --global user.email "vpn-keys-updater@localhost"
+
 RUN curl -fsSL https://github.com/SagerNet/sing-box/releases/download/v1.10.7/sing-box-1.10.7-linux-amd64.tar.gz \
     | tar -xz --strip-components=1 -C /usr/local/bin sing-box-1.10.7-linux-amd64/sing-box
 
