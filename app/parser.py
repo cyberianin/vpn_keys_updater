@@ -8,11 +8,11 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
-from urllib.parse import parse_qsl, unquote, urlencode, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, quote, unquote, urlencode, urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 
 from app import config
-from app.logger import error, info
+from app.logger import error, info, warning
 
 
 @dataclass(frozen=True)
@@ -22,6 +22,13 @@ class ParsedConfig:
     protocol: str
     host: str
     port: int
+
+
+CONFIG_RE = re.compile(
+    r"(?i)(?:vless|trojan|vmess|ssr|ss|hysteria2|hy2|hysteria|tuic|socks5|socks4|socks)://[^\s<>'\"\\]+"
+)
+TG_PROXY_RE = re.compile(r"(?i)(?:tg://proxy|https://t\.me/proxy|https://telegram\.me/proxy)\?[^\s<>'\"\\]+")
+TRAILING_CHARS = ").,;]}"
 
 
 def load_cache(path: Path = config.CACHE_PATH) -> dict[str, dict]:
@@ -78,12 +85,15 @@ def register_success(host: str, cache: dict[str, dict]) -> None:
 
 
 def _decode_base64(value: str) -> str | None:
-    padded = value.strip().replace("-", "+").replace("_", "/")
-    padded += "=" * (-len(padded) % 4)
+    compact = re.sub(r"\s+", "", value.strip()).replace("-", "+").replace("_", "/")
+    if len(compact) < 16:
+        return None
+    compact += "=" * (-len(compact) % 4)
     try:
-        return base64.b64decode(padded).decode("utf-8", errors="replace")
+        decoded = base64.b64decode(compact, validate=False).decode("utf-8", errors="replace")
     except Exception:
         return None
+    return decoded if "://" in decoded else None
 
 
 def _normalize_host(host: str | None) -> str | None:
@@ -211,7 +221,7 @@ def _parse_url_config(raw: str, protocol: str | None = None) -> ParsedConfig | N
 
 
 def parse_config(line: str) -> ParsedConfig | None:
-    raw = line.strip()
+    raw = line.strip().strip(TRAILING_CHARS)
     if not raw or raw.startswith("#") or "://" not in raw:
         return None
 
@@ -249,21 +259,143 @@ def deduplicate(lines: Iterable[str], cache: dict[str, dict]) -> tuple[list[Pars
     return result, duplicates
 
 
-def _fetch_source_sync(url: str) -> list[str]:
+def _configured_sources() -> list[str]:
+    if config.SOURCES_PATH.exists():
+        sources = [
+            line.strip()
+            for line in config.SOURCES_PATH.read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.lstrip().startswith("#")
+        ]
+        if sources:
+            return sources
+    return config.DEFAULT_SOURCES
+
+
+def _request_json(url: str) -> object:
+    request = Request(url, headers={"Accept": "application/vnd.github+json", "User-Agent": "vpn-keys-updater/1.0"})
+    with urlopen(request, timeout=config.SOURCE_FETCH_TIMEOUT) as response:
+        return json.loads(response.read().decode("utf-8", errors="replace"))
+
+
+def _fetch_text(url: str) -> str:
     request = Request(url, headers={"User-Agent": "vpn-keys-updater/1.0"})
-    with urlopen(request, timeout=20) as response:
-        body = response.read().decode("utf-8", errors="replace")
-    return body.splitlines()
+    with urlopen(request, timeout=config.SOURCE_FETCH_TIMEOUT) as response:
+        body = response.read(config.MAX_SOURCE_BYTES + 1)
+    if len(body) > config.MAX_SOURCE_BYTES:
+        raise ValueError(f"source file too large: {url}")
+    return body.decode("utf-8", errors="replace")
+
+
+def _github_api_contents(owner: str, repo: str, branch: str, path: str) -> str:
+    encoded_path = "/".join(quote(part) for part in path.strip("/").split("/") if part)
+    suffix = f"/contents/{encoded_path}" if encoded_path else "/contents"
+    return f"https://api.github.com/repos/{owner}/{repo}{suffix}?ref={quote(branch)}"
+
+
+def _github_raw(owner: str, repo: str, branch: str, path: str) -> str:
+    return f"https://raw.githubusercontent.com/{owner}/{repo}/{branch}/{path.strip('/')}"
+
+
+def _github_parts(url: str) -> tuple[str, str, str, str, str] | None:
+    split = urlsplit(url)
+    if split.netloc.lower() != "github.com":
+        return None
+    parts = [part for part in split.path.split("/") if part]
+    if len(parts) < 2:
+        return None
+    owner, repo = parts[0], parts[1]
+    if len(parts) >= 5 and parts[2] in {"tree", "blob"}:
+        return owner, repo, parts[2], parts[3], "/".join(parts[4:])
+    return owner, repo, "repo", "main", ""
+
+
+def _looks_like_source_file(path: str) -> bool:
+    suffix = Path(path).suffix.lower()
+    return suffix in config.SOURCE_FILE_EXTENSIONS
+
+
+def _expand_github_contents(owner: str, repo: str, branch: str, path: str, remaining: list[str]) -> None:
+    if len(remaining) >= config.MAX_SOURCE_FILES:
+        return
+    data = _request_json(_github_api_contents(owner, repo, branch, path))
+    entries = data if isinstance(data, list) else [data]
+    for entry in entries:
+        if len(remaining) >= config.MAX_SOURCE_FILES or not isinstance(entry, dict):
+            break
+        entry_type = entry.get("type")
+        entry_path = str(entry.get("path") or "")
+        if entry_type == "dir":
+            _expand_github_contents(owner, repo, branch, entry_path, remaining)
+        elif entry_type == "file" and _looks_like_source_file(entry_path):
+            remaining.append(str(entry.get("download_url") or _github_raw(owner, repo, branch, entry_path)))
+
+
+def _expand_source(source: str) -> list[str]:
+    source = source.strip()
+    if not source:
+        return []
+    raw_split = urlsplit(source)
+    if raw_split.netloc.lower() == "raw.githubusercontent.com":
+        return [source]
+
+    github = _github_parts(source)
+    if not github:
+        return [source]
+
+    owner, repo, kind, branch, path = github
+    if kind == "blob":
+        return [_github_raw(owner, repo, branch, path)]
+
+    files: list[str] = []
+    _expand_github_contents(owner, repo, branch, path, files)
+    return files
+
+
+def _extract_candidates(text: str) -> list[str]:
+    candidates: list[str] = []
+    candidates.extend(line.strip() for line in text.splitlines() if "://" in line)
+    candidates.extend(match.group(0).strip(TRAILING_CHARS) for match in CONFIG_RE.finditer(text))
+    candidates.extend(match.group(0).strip(TRAILING_CHARS) for match in TG_PROXY_RE.finditer(text))
+
+    decoded = _decode_base64(text)
+    if decoded and decoded != text:
+        candidates.extend(_extract_candidates(decoded))
+
+    return candidates
+
+
+def _fetch_source_sync(source: str) -> list[str]:
+    urls = _expand_source(source)
+    if not urls:
+        return []
+    all_lines: list[str] = []
+    for url in urls[: config.MAX_SOURCE_FILES]:
+        try:
+            text = _fetch_text(url)
+        except Exception as exc:
+            warning(f"source file skipped: {url}: {exc}")
+            continue
+        candidates = _extract_candidates(text)
+        info(f"source file fetched: {url}, candidates={len(candidates)}")
+        all_lines.extend(candidates)
+        if len(all_lines) >= config.MAX_INPUT_CONFIGS * 3:
+            break
+    return all_lines
 
 
 async def fetch_all_sources() -> list[str] | None:
     all_lines: list[str] = []
-    for source in config.SOURCES:
+    for source in _configured_sources():
         try:
             lines = await asyncio.to_thread(_fetch_source_sync, source)
         except Exception as exc:
-            error(f"source fetch failed: {source}: {exc}")
-            return None
-        info(f"source fetched: {source}, lines={len(lines)}")
+            warning(f"source skipped: {source}: {exc}")
+            continue
+        info(f"source processed: {source}, candidates={len(lines)}")
         all_lines.extend(lines)
+        if len(all_lines) >= config.MAX_INPUT_CONFIGS * 3:
+            break
+    if not all_lines:
+        error("no source configs found")
+        return None
     return all_lines

@@ -1,0 +1,8 @@
+# One source per line. Empty lines and lines starting with # are ignored.
+# Supported:
+# - raw text/json/yaml URLs
+# - GitHub folder URLs like /tree/main/path
+# - GitHub repository URLs
+
+https://github.com/whoahaow/rjsxrd/tree/main/githubmirror/bypass
+https://github.com/igareck/vpn-configs-for-russia
