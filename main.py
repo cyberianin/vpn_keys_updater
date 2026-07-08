@@ -33,7 +33,7 @@ def release_lock() -> None:
 async def run() -> int:
     started = time.perf_counter()
     config.DATA_DIR.mkdir(parents=True, exist_ok=True)
-    config.PUBLIC_DIR.mkdir(parents=True, exist_ok=True)
+    config.DOCS_DIR.mkdir(parents=True, exist_ok=True)
 
     if not acquire_lock():
         return 0
@@ -61,10 +61,10 @@ async def run() -> int:
             return 0
 
         health = generate(valid)
-        info(f"generated public feeds: total_valid_configs={health['total_valid_configs']}")
+        info(f"generated docs feeds: total_valid_configs={health['total_valid_configs']}")
 
         if not deploy():
-            error("deploy failed; generated public data kept")
+            error("deploy failed; generated docs data kept")
 
         elapsed = time.perf_counter() - started
         info(f"execution time={elapsed:.2f}s")

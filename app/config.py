@@ -6,11 +6,11 @@ from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT_DIR / "data"
-PUBLIC_DIR = ROOT_DIR / "public"
+DOCS_DIR = ROOT_DIR / "docs"
 TEMPLATES_DIR = ROOT_DIR / "templates"
 CACHE_PATH = DATA_DIR / "cache.json"
 LOCK_PATH = ROOT_DIR / ".checker.lock"
-HASH_STATE_PATH = DATA_DIR / "public_hashes.json"
+HASH_STATE_PATH = DATA_DIR / "docs_hashes.json"
 
 SOURCES = [
     "https://raw.githubusercontent.com/whoahaow/rjsxrd/main/bypass/bypass-all.txt",
@@ -36,4 +36,3 @@ ENDPOINTS = [
     "http://api.ipify.org",
     "http://ifconfig.me/ip",
 ]
-

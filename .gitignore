@@ -17,4 +17,4 @@ temp/
 
 data/
 !data/.gitkeep
-data/public_hashes.json
+data/docs_hashes.json

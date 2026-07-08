@@ -17,13 +17,13 @@ def _file_md5(path: Path) -> str:
     return digest.hexdigest()
 
 
-def public_hashes(public_dir: Path = config.PUBLIC_DIR) -> dict[str, str]:
+def docs_hashes(docs_dir: Path = config.DOCS_DIR) -> dict[str, str]:
     hashes: dict[str, str] = {}
-    if not public_dir.exists():
+    if not docs_dir.exists():
         return hashes
-    for path in sorted(public_dir.rglob("*")):
+    for path in sorted(docs_dir.rglob("*")):
         if path.is_file():
-            hashes[path.relative_to(public_dir).as_posix()] = _file_md5(path)
+            hashes[path.relative_to(docs_dir).as_posix()] = _file_md5(path)
     return hashes
 
 
@@ -46,7 +46,7 @@ def _save_current(hashes: dict[str, str]) -> None:
 
 
 def has_changes() -> tuple[bool, dict[str, str]]:
-    current = public_hashes()
+    current = docs_hashes()
     return current != _load_previous(), current
 
 
@@ -81,10 +81,10 @@ def _push_with_retry() -> bool:
 def deploy() -> bool:
     changed, hashes = has_changes()
     if not changed:
-        info("public files unchanged; deploy skipped")
+        info("docs files unchanged; deploy skipped")
         return True
 
-    add = _run_git(["add", "public"])
+    add = _run_git(["add", "docs"])
     if add.returncode != 0:
         error(f"git add failed: {add.stderr.strip() or add.stdout.strip()}")
         return False
@@ -103,5 +103,5 @@ def deploy() -> bool:
         return False
 
     _save_current(hashes)
-    info("public files deployed")
+    info("docs files deployed")
     return True

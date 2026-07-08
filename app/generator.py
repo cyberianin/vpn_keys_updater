@@ -25,9 +25,9 @@ def _b64_lines(items: list[ParsedConfig]) -> str:
     return base64.b64encode(content.encode("utf-8")).decode("ascii")
 
 
-def _clean_public(public_dir: Path) -> None:
-    public_dir.mkdir(parents=True, exist_ok=True)
-    for child in public_dir.iterdir():
+def _clean_docs(docs_dir: Path) -> None:
+    docs_dir.mkdir(parents=True, exist_ok=True)
+    for child in docs_dir.iterdir():
         if child.is_dir():
             shutil.rmtree(child)
         else:
@@ -38,8 +38,8 @@ def _chunks(items: list[ParsedConfig], size: int = 150) -> list[list[ParsedConfi
     return [items[index : index + size] for index in range(0, len(items), size)]
 
 
-def generate(valid: list[ParsedConfig], public_dir: Path = config.PUBLIC_DIR) -> dict:
-    _clean_public(public_dir)
+def generate(valid: list[ParsedConfig], docs_dir: Path = config.DOCS_DIR) -> dict:
+    _clean_docs(docs_dir)
 
     grouped: dict[str, list[ParsedConfig]] = {"vless": [], "trojan": [], "hysteria": [], "ss": []}
     for item in valid[: config.MAX_OUTPUT_CONFIGS]:
@@ -49,7 +49,7 @@ def generate(valid: list[ParsedConfig], public_dir: Path = config.PUBLIC_DIR) ->
         if not items:
             continue
         for index, chunk in enumerate(_chunks(items), start=1):
-            (public_dir / f"{group}_150_{index}.txt").write_text(_b64_lines(chunk), encoding="utf-8")
+            (docs_dir / f"{group}_150_{index}.txt").write_text(_b64_lines(chunk), encoding="utf-8")
 
     mix_items: list[ParsedConfig] = []
     for group in ("vless", "trojan", "hysteria"):
@@ -57,7 +57,7 @@ def generate(valid: list[ParsedConfig], public_dir: Path = config.PUBLIC_DIR) ->
         random.shuffle(pool)
         mix_items.extend(pool[:10])
     random.shuffle(mix_items)
-    (public_dir / "mix.txt").write_text(_b64_lines(mix_items), encoding="utf-8")
+    (docs_dir / "mix.txt").write_text(_b64_lines(mix_items), encoding="utf-8")
 
     updated = datetime.now(UTC3).strftime("%d.%m.%Y %H:%M")
     health = {
@@ -68,7 +68,7 @@ def generate(valid: list[ParsedConfig], public_dir: Path = config.PUBLIC_DIR) ->
         "trojan_count": len(grouped["trojan"]),
         "hysteria_count": len(grouped["hysteria"]),
     }
-    (public_dir / "health.json").write_text(
+    (docs_dir / "health.json").write_text(
         json.dumps(health, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
@@ -98,5 +98,5 @@ def generate(valid: list[ParsedConfig], public_dir: Path = config.PUBLIC_DIR) ->
         for name, href, count in files
     )
     html = template.replace("{{CARDS}}", cards).replace("{{UPDATED}}", updated)
-    (public_dir / "index.html").write_text(html, encoding="utf-8")
+    (docs_dir / "index.html").write_text(html, encoding="utf-8")
     return health
