@@ -10,11 +10,14 @@
     <main class="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
       <header class="mb-8">
         <h1 class="text-3xl font-bold tracking-normal text-white">VPN Keys</h1>
-        <p class="mt-2 text-sm text-slate-400">Готовые ключи подключения</p>
+        <p class="mt-2 text-sm text-slate-400">Проверенные подписки из публичных VPN-конфигов</p>
         <p class="mt-1 text-sm text-slate-500">Последнее обновление: {{UPDATED}} UTC+3</p>
       </header>
-      <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {{CARDS}}
+      </section>
+      <section class="mt-8 text-sm leading-6 text-slate-400">
+        <p>Скопируйте ссылку нужной подписки и добавьте её в Hiddify, v2rayNG, v2rayN, Nekoray, V2Box или другой клиент с импортом по URL.</p>
       </section>
     </main>
     <script>
@@ -24,9 +27,9 @@
           const feedback = button.parentElement.querySelector(".copy-feedback");
           try {
             await navigator.clipboard.writeText(url);
-            feedback.textContent = "Скопировано!";
+            feedback.textContent = "Ссылка скопирована";
           } catch (error) {
-            feedback.textContent = "Ошибка копирования";
+            feedback.textContent = "Не удалось скопировать";
           }
           window.setTimeout(() => {
             feedback.textContent = "";

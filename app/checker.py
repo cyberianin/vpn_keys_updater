@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import tempfile
 from pathlib import Path
@@ -19,11 +20,52 @@ def _user(raw: str) -> str:
     return unquote(urlsplit(raw).username or "")
 
 
+def _decode_base64(value: str) -> str | None:
+    padded = value.strip().replace("-", "+").replace("_", "/")
+    padded += "=" * (-len(padded) % 4)
+    try:
+        return base64.b64decode(padded).decode("utf-8", errors="replace")
+    except Exception:
+        return None
+
+
+def _insecure_enabled(params: dict[str, str]) -> bool:
+    return str(params.get("allowInsecure") or params.get("insecure") or "").lower() in {"1", "true", "yes"}
+
+
+def _vmess_data(raw: str) -> dict | None:
+    decoded = _decode_base64(raw.split("://", 1)[1])
+    if not decoded:
+        return None
+    try:
+        data = json.loads(decoded)
+    except json.JSONDecodeError:
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _ss_credentials(raw: str) -> tuple[str, str] | None:
+    params = _query(raw)
+    method = params.get("method")
+    password = params.get("password")
+    user = _user(raw)
+    if user and ":" in user:
+        method, password = user.split(":", 1)
+    if method and password:
+        return method, password
+
+    body = raw.split("://", 1)[1].split("#", 1)[0].split("?", 1)[0]
+    decoded = _decode_base64(body)
+    if decoded and "@" in decoded:
+        credentials = decoded.rsplit("@", 1)[0]
+        if ":" in credentials:
+            return tuple(credentials.split(":", 1))  # type: ignore[return-value]
+    return None
+
+
 def _sing_box_outbound(item: ParsedConfig) -> dict | None:
     params = _query(item.raw)
-    protocol = item.protocol
-    if protocol == "hy2":
-        protocol = "hysteria2"
+    protocol = "hysteria2" if item.protocol == "hy2" else item.protocol
 
     if protocol == "vless":
         outbound = {
@@ -42,7 +84,7 @@ def _sing_box_outbound(item: ParsedConfig) -> dict | None:
             outbound["tls"] = {
                 "enabled": True,
                 "server_name": params.get("sni") or params.get("host") or item.host,
-                "insecure": params.get("allowInsecure") in {"1", "true", "True"},
+                "insecure": _insecure_enabled(params),
             }
         elif security == "reality":
             outbound["tls"] = {
@@ -67,9 +109,30 @@ def _sing_box_outbound(item: ParsedConfig) -> dict | None:
             "tls": {
                 "enabled": True,
                 "server_name": params.get("sni") or params.get("host") or item.host,
-                "insecure": params.get("allowInsecure") in {"1", "true", "True"},
+                "insecure": _insecure_enabled(params),
             },
         }
+
+    if protocol == "vmess":
+        data = _vmess_data(item.raw)
+        if not data:
+            return None
+        outbound = {
+            "type": "vmess",
+            "tag": "proxy",
+            "server": item.host,
+            "server_port": item.port,
+            "uuid": str(data.get("id", "")),
+            "security": str(data.get("scy") or data.get("security") or "auto"),
+            "alter_id": int(data.get("aid") or 0),
+        }
+        if str(data.get("tls", "")).lower() == "tls":
+            outbound["tls"] = {
+                "enabled": True,
+                "server_name": str(data.get("sni") or data.get("host") or item.host),
+                "insecure": False,
+            }
+        return outbound
 
     if protocol == "hysteria2":
         return {
@@ -81,18 +144,15 @@ def _sing_box_outbound(item: ParsedConfig) -> dict | None:
             "tls": {
                 "enabled": True,
                 "server_name": params.get("sni") or item.host,
-                "insecure": params.get("insecure") in {"1", "true", "True"},
+                "insecure": _insecure_enabled(params),
             },
         }
 
     if protocol == "ss":
-        method = params.get("method")
-        password = params.get("password")
-        user = _user(item.raw)
-        if user and ":" in user:
-            method, password = user.split(":", 1)
-        if not method or not password:
+        credentials = _ss_credentials(item.raw)
+        if not credentials:
             return None
+        method, password = credentials
         return {
             "type": "shadowsocks",
             "tag": "proxy",
@@ -101,6 +161,22 @@ def _sing_box_outbound(item: ParsedConfig) -> dict | None:
             "method": method,
             "password": password,
         }
+
+    if protocol in {"socks", "socks4", "socks5"}:
+        outbound = {
+            "type": "socks",
+            "tag": "proxy",
+            "server": item.host,
+            "server_port": item.port,
+            "version": "4" if protocol == "socks4" else "5",
+        }
+        username = _user(item.raw)
+        password = unquote(urlsplit(item.raw).password or "")
+        if username:
+            outbound["username"] = username
+        if password:
+            outbound["password"] = password
+        return outbound
 
     return None
 
@@ -147,7 +223,7 @@ async def _http_get_via_proxy(proxy_port: int, url: str) -> bool:
         request = (
             f"GET {url} HTTP/1.1\r\n"
             f"Host: {host}\r\n"
-            "User-Agent: rjsxrd-validator/1.0\r\n"
+            "User-Agent: vpn-keys-updater/1.0\r\n"
             "Connection: close\r\n\r\n"
         )
         writer.write(request.encode("ascii"))
@@ -227,6 +303,14 @@ async def validate_configs(items: list[ParsedConfig], cache: dict[str, dict]) ->
                 return
             async with counters_lock:
                 tcp_passed += 1
+
+            if item.protocol in config.TCP_ONLY_PROTOCOLS:
+                register_success(item.host, cache)
+                async with counters_lock:
+                    if len(valid) < config.MAX_OUTPUT_CONFIGS:
+                        valid.append(item)
+                return
+
             listen_port = await ports.get()
             try:
                 ok = await handshake_check(item, listen_port)

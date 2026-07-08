@@ -16,8 +16,24 @@ SOURCES = [
     "https://raw.githubusercontent.com/whoahaow/rjsxrd/main/bypass/bypass-all.txt",
 ]
 
-ALLOWED_PROTOCOLS = {"vless", "trojan", "hysteria2", "hy2", "ss"}
-HYSTERIA_PROTOCOLS = {"hysteria2", "hy2"}
+ALLOWED_PROTOCOLS = {
+    "vless",
+    "trojan",
+    "vmess",
+    "ss",
+    "ssr",
+    "hysteria",
+    "hysteria2",
+    "hy2",
+    "tuic",
+    "socks",
+    "socks4",
+    "socks5",
+    "mtproto",
+}
+HYSTERIA_PROTOCOLS = {"hysteria", "hysteria2", "hy2"}
+SING_BOX_PROTOCOLS = {"vless", "trojan", "vmess", "ss", "hysteria2", "hy2", "socks", "socks4", "socks5"}
+TCP_ONLY_PROTOCOLS = {"ssr", "hysteria", "tuic", "mtproto"}
 
 MAX_INPUT_CONFIGS = int(os.getenv("MAX_INPUT_CONFIGS", "3000"))
 MAX_OUTPUT_CONFIGS = int(os.getenv("MAX_OUTPUT_CONFIGS", "400"))
