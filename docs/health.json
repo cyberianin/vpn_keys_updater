@@ -1,9 +1,9 @@
 {
   "status": "ok",
-  "last_update_utc3": "09.07.2026 08:53",
-  "total_valid_configs": 264,
+  "last_update_utc3": "09.07.2026 08:54",
+  "total_valid_configs": 261,
   "counts": {
-    "vless": 205,
+    "vless": 202,
     "trojan": 56,
     "vmess": 0,
     "ss": 0,
