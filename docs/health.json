@@ -3,8 +3,8 @@
   "last_update_utc3": "09.07.2026 06:50",
   "total_valid_configs": 400,
   "counts": {
-    "vless": 296,
-    "trojan": 101,
+    "vless": 292,
+    "trojan": 105,
     "vmess": 0,
     "ss": 0,
     "hysteria": 3,
