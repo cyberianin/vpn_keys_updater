@@ -1,9 +1,9 @@
 {
   "status": "ok",
-  "last_update_utc3": "09.07.2026 22:54",
-  "total_valid_configs": 166,
+  "last_update_utc3": "09.07.2026 23:52",
+  "total_valid_configs": 219,
   "counts": {
-    "vless": 138,
+    "vless": 191,
     "trojan": 28,
     "vmess": 0,
     "ss": 0,
@@ -18,7 +18,8 @@
       "all.txt"
     ],
     "vless": [
-      "vless.txt"
+      "vless_150_1.txt",
+      "vless_150_2.txt"
     ],
     "trojan": [
       "trojan.txt"
