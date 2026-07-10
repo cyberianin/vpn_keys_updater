@@ -1,13 +1,13 @@
 {
   "status": "ok",
-  "last_update_utc3": "10.07.2026 16:48",
-  "total_valid_configs": 9,
+  "last_update_utc3": "10.07.2026 16:49",
+  "total_valid_configs": 201,
   "counts": {
-    "vless": 5,
-    "trojan": 1,
+    "vless": 180,
+    "trojan": 21,
     "vmess": 0,
     "ss": 0,
-    "hysteria": 3,
+    "hysteria": 0,
     "tuic": 0,
     "socks": 0,
     "mtproto": 0,
@@ -18,16 +18,15 @@
       "all.txt"
     ],
     "vless": [
-      "vless.txt"
+      "vless_150_1.txt",
+      "vless_150_2.txt"
     ],
     "trojan": [
       "trojan.txt"
     ],
     "vmess": [],
     "ss": [],
-    "hysteria": [
-      "hysteria.txt"
-    ],
+    "hysteria": [],
     "tuic": [],
     "socks": [],
     "mtproto": [],
