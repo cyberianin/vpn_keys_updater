@@ -1,13 +1,13 @@
 {
   "status": "ok",
-  "last_update_utc3": "10.07.2026 17:48",
-  "total_valid_configs": 214,
+  "last_update_utc3": "10.07.2026 17:49",
+  "total_valid_configs": 210,
   "counts": {
-    "vless": 188,
-    "trojan": 23,
+    "vless": 186,
+    "trojan": 22,
     "vmess": 0,
     "ss": 0,
-    "hysteria": 3,
+    "hysteria": 2,
     "tuic": 0,
     "socks": 0,
     "mtproto": 0,
