@@ -1,13 +1,13 @@
 {
   "status": "ok",
-  "last_update_utc3": "10.07.2026 11:03",
-  "total_valid_configs": 225,
+  "last_update_utc3": "10.07.2026 11:04",
+  "total_valid_configs": 218,
   "counts": {
-    "vless": 192,
-    "trojan": 30,
+    "vless": 187,
+    "trojan": 31,
     "vmess": 0,
     "ss": 0,
-    "hysteria": 3,
+    "hysteria": 0,
     "tuic": 0,
     "socks": 0,
     "mtproto": 0,
@@ -26,9 +26,7 @@
     ],
     "vmess": [],
     "ss": [],
-    "hysteria": [
-      "hysteria.txt"
-    ],
+    "hysteria": [],
     "tuic": [],
     "socks": [],
     "mtproto": [],
